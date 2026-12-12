@@ -1,0 +1,25 @@
+{
+  "name": "match-vagas",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Monitor de vagas de tecnologia com filtro por stack e cálculo de compatibilidade com o currículo.",
+  "license": "MIT",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=22.12",
+    "npm": ">=11"
+  },
+  "scripts": {
+    "dev:api": "npm run start:dev -w @match-vagas/api",
+    "dev:web": "npm run dev -w @match-vagas/web",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "format:check": "npm run format:check --workspaces",
+    "test": "npm run test --workspaces",
+    "test:e2e": "npm run test:e2e -w @match-vagas/api"
+  }
+}
