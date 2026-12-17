@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Fica na versão exata exigida por @nestjs/schedule (tipos do CronJob precisam coincidir).
+      - dependency-name: cron
     groups:
       minor-and-patch:
         update-types: [minor, patch]
