@@ -1,5 +1,5 @@
 import {
-  ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -9,21 +9,30 @@ import { IsNull, type Repository } from 'typeorm';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { User } from '../users/user.entity.js';
 import { type PublicUser, UsersService } from '../users/users.service.js';
+import { DeviceTrustService } from './devices/device-trust.service.js';
 import type { LoginDto } from './dto/login.dto.js';
-import type { RegisterDto } from './dto/register.dto.js';
+import { LoginAttemptsService } from './login-attempts/login-attempts.service.js';
 import { PasswordService } from './password.service.js';
 import { RefreshToken } from './refresh-token.entity.js';
 import { TokenService } from './token.service.js';
+import { TwoFactorService } from './two-factor/two-factor.service.js';
 
 export interface AuthSession {
   user: PublicUser;
   accessToken: string;
   refreshToken: string;
   refreshTokenExpiresAt: Date;
+  deviceToken: string;
 }
 
+export type LoginResult =
+  | { kind: 'session'; session: AuthSession }
+  | { kind: 'two-factor'; challengeToken: string };
+
+export const EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED';
 const INVALID_CREDENTIALS = 'E-mail ou senha inválidos';
 const INVALID_SESSION = 'Sessão inválida ou expirada';
+const INVALID_CODE = 'Código inválido ou já utilizado';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
@@ -35,34 +44,68 @@ export class AuthService {
     private readonly passwords: PasswordService,
     private readonly tokens: TokenService,
     private readonly config: AppConfigService,
+    private readonly attempts: LoginAttemptsService,
+    private readonly devices: DeviceTrustService,
+    private readonly twoFactor: TwoFactorService,
     @InjectRepository(RefreshToken)
     private readonly refreshTokens: Repository<RefreshToken>,
   ) {}
 
-  async register(dto: RegisterDto): Promise<AuthSession> {
-    if (await this.users.findByEmail(dto.email)) {
-      throw new ConflictException('E-mail já cadastrado');
+  async login(dto: LoginDto, deviceCookie?: unknown): Promise<LoginResult> {
+    await this.attempts.assertNotLocked(
+      dto.email,
+      this.devices.isTrusted(dto.email, deviceCookie),
+    );
+
+    const user = await this.users.findByEmail(dto.email);
+    const valid = user
+      ? await this.passwords.verify(user.passwordHash, dto.password)
+      : await this.passwords.simulateVerify(dto.password).then(() => false);
+
+    if (!user || !valid) {
+      await this.attempts.registerFailure(dto.email);
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
-    const passwordHash = await this.passwords.hash(dto.password);
-    const user = await this.users.create({
-      email: dto.email,
-      name: dto.name,
-      passwordHash,
-    });
-    return this.startSession(user);
+
+    if (!user.emailVerifiedAt) {
+      throw new ForbiddenException({
+        message:
+          'Confirme seu e-mail antes de entrar. Enviamos um link para a sua caixa de entrada.',
+        code: EMAIL_NOT_VERIFIED,
+      });
+    }
+
+    if (user.totpEnabledAt) {
+      return {
+        kind: 'two-factor',
+        challengeToken: await this.tokens.signTwoFactorChallenge(user.id),
+      };
+    }
+
+    await this.attempts.reset(dto.email);
+    return { kind: 'session', session: await this.startSession(user) };
   }
 
-  async login(dto: LoginDto): Promise<AuthSession> {
-    const user = await this.users.findByEmail(dto.email);
-    if (!user) {
-      await this.passwords.simulateVerify(dto.password);
-      throw new UnauthorizedException(INVALID_CREDENTIALS);
+  async completeTwoFactorLogin(
+    challengeToken: string,
+    code: string,
+    deviceCookie?: unknown,
+  ): Promise<AuthSession> {
+    const userId = await this.tokens.verifyTwoFactorChallenge(challengeToken);
+    const user = await this.users.findById(userId);
+    if (!user?.totpEnabledAt) throw new UnauthorizedException(INVALID_SESSION);
+
+    await this.attempts.assertNotLocked(
+      user.email,
+      this.devices.isTrusted(user.email, deviceCookie),
+    );
+
+    if (!(await this.twoFactor.verify(user.id, code))) {
+      await this.attempts.registerFailure(user.email);
+      throw new UnauthorizedException(INVALID_CODE);
     }
 
-    const valid = await this.passwords.verify(user.passwordHash, dto.password);
-    if (!valid) {
-      throw new UnauthorizedException(INVALID_CREDENTIALS);
-    }
+    await this.attempts.reset(user.email);
     return this.startSession(user);
   }
 
@@ -82,9 +125,7 @@ export class AuthService {
     }
 
     const user = await this.users.findById(stored.userId);
-    if (!user) {
-      throw new UnauthorizedException(INVALID_SESSION);
-    }
+    if (!user) throw new UnauthorizedException(INVALID_SESSION);
 
     const revoked = await this.refreshTokens.update(
       { id: stored.id, revokedAt: IsNull() },
@@ -107,13 +148,11 @@ export class AuthService {
     }
   }
 
-  async deleteAccount(userId: string, password: string): Promise<void> {
-    const user = await this.users.findById(userId);
-    if (!user) throw new UnauthorizedException(INVALID_SESSION);
-    if (!(await this.passwords.verify(user.passwordHash, password))) {
-      throw new UnauthorizedException('Senha incorreta');
-    }
-    await this.users.remove(user.id);
+  async revokeAllSessions(userId: string): Promise<void> {
+    await this.refreshTokens.update(
+      { userId, revokedAt: IsNull() },
+      { revokedAt: new Date() },
+    );
   }
 
   async me(userId: string): Promise<PublicUser> {
@@ -122,7 +161,7 @@ export class AuthService {
     return UsersService.toPublic(user);
   }
 
-  private startSession(user: User): Promise<AuthSession> {
+  startSession(user: User): Promise<AuthSession> {
     return this.issueSession(user, crypto.randomUUID());
   }
 
@@ -144,16 +183,15 @@ export class AuthService {
       revokedAt: null,
     });
 
-    const accessToken = await this.tokens.signAccessToken({
-      sub: user.id,
-      role: user.role,
-    });
-
     return {
       user: UsersService.toPublic(user),
-      accessToken,
+      accessToken: await this.tokens.signAccessToken({
+        sub: user.id,
+        passwordVersion: user.passwordChangedAt.getTime(),
+      }),
       refreshToken: opaque.value,
       refreshTokenExpiresAt: expiresAt,
+      deviceToken: this.devices.issue(user.email),
     };
   }
 

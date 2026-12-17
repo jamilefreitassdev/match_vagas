@@ -37,3 +37,8 @@ export function describeJob(job: Pick<JobSummary, 'company' | 'location' | 'remo
   if (job.seniority) parts.push(SENIORITY_LABELS[job.seniority]);
   return parts.join(' · ');
 }
+
+export function safeRedirectPath(path: unknown, fallback = '/compatibilidade'): string {
+  if (typeof path !== 'string') return fallback;
+  return /^\/(?![/\\])[^\s]*$/.test(path) ? path : fallback;
+}

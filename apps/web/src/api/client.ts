@@ -3,12 +3,14 @@ import type { ApiErrorBody, Session } from './types';
 export class ApiError extends Error {
   readonly status: number;
   readonly messages: string[];
+  readonly code: string | undefined;
 
-  constructor(status: number, messages: string[]) {
+  constructor(status: number, messages: string[], code?: string) {
     super(messages.join(' '));
     this.name = 'ApiError';
     this.status = status;
     this.messages = messages;
+    this.code = code;
   }
 }
 
@@ -31,7 +33,8 @@ export function setSession(session: Session | null): void {
 async function toApiError(response: Response): Promise<ApiError> {
   const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
   const message = body?.message ?? 'Não foi possível concluir a operação.';
-  return new ApiError(response.status, Array.isArray(message) ? message : [message]);
+  const code = typeof body?.code === 'string' ? body.code : undefined;
+  return new ApiError(response.status, Array.isArray(message) ? message : [message], code);
 }
 
 export function refreshSession(): Promise<Session | null> {

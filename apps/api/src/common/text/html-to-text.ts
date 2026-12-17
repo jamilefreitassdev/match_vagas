@@ -2,7 +2,7 @@ import { decodeHTML } from 'entities';
 import sanitizeHtml from 'sanitize-html';
 
 const BLOCK_TAGS =
-  /<(p|div|br|li|ul|ol|h[1-6]|tr|section|article|header|footer)\b[^>]*>/gi;
+  /<(p|div|br|li|ul|ol|h[1-6]|tr|section|article|header|footer)\b[^<>]{0,500}>/gi;
 
 export function htmlToText(html: string, maxLength = 20_000): string {
   const withBreaks = html

@@ -3,9 +3,10 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Redis } from 'ioredis';
+import type { Redis } from 'ioredis';
 import { LoggerModule } from 'nestjs-pino';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+import { REDIS_CLIENT, RedisModule } from './common/redis/redis.module.js';
 import { RedisThrottlerStorage } from './common/throttler/redis-throttler.storage.js';
 import { AppConfigService } from './config/app-config.service.js';
 import { AppConfigModule } from './config/config.module.js';
@@ -16,6 +17,7 @@ import { RolesGuard } from './modules/auth/roles.guard.js';
 import { HealthController } from './modules/health/health.controller.js';
 import { IngestionModule } from './modules/ingestion/ingestion.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
+import { MailModule } from './modules/mail/mail.module.js';
 import { MatchingModule } from './modules/matching/matching.module.js';
 import { ResumesModule } from './modules/resumes/resumes.module.js';
 import { SkillsModule } from './modules/skills/skills.module.js';
@@ -63,21 +65,16 @@ import { SkillsModule } from './modules/skills/skills.module.js';
         migrationsRun: true,
       }),
     }),
+    RedisModule,
     ThrottlerModule.forRootAsync({
-      inject: [AppConfigService],
-      useFactory: (config: AppConfigService) => {
-        const redisUrl = config.get('REDIS_URL');
-        return {
-          throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
-          storage: redisUrl
-            ? new RedisThrottlerStorage(
-                new Redis(redisUrl, { maxRetriesPerRequest: 2 }),
-              )
-            : undefined,
-        };
-      },
+      inject: [REDIS_CLIENT],
+      useFactory: (redis: Redis | null) => ({
+        throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
+        storage: redis ? new RedisThrottlerStorage(redis) : undefined,
+      }),
     }),
     ScheduleModule.forRoot(),
+    MailModule,
     AuthModule,
     SkillsModule,
     JobsModule,

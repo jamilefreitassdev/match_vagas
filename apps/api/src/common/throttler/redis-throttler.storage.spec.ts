@@ -13,7 +13,7 @@ describe.skipIf(!redisUrl)('RedisThrottlerStorage', () => {
   });
 
   afterAll(async () => {
-    await storage.onModuleDestroy();
+    await redis.quit();
   });
 
   it('conta requisições e bloqueia ao passar do limite', async () => {

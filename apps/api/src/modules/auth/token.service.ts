@@ -1,27 +1,31 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import {
-  createHash,
-  randomBytes,
-  randomUUID,
-  timingSafeEqual,
-} from 'node:crypto';
+  generateOpaqueToken,
+  hashMatches,
+  type OpaqueToken,
+  parseOpaqueToken,
+  sha256Hex,
+  UUID_V4_PATTERN,
+} from '../../common/crypto/tokens.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import type { UserRole } from '../users/user.entity.js';
 
 export interface AccessTokenPayload {
   sub: string;
-  role: UserRole;
+  passwordVersion: number;
 }
 
-export interface OpaqueToken {
-  id: string;
-  secret: string;
-  value: string;
-}
-
+export const UUID_PATTERN = UUID_V4_PATTERN;
 export const JWT_ISSUER = 'match-vagas-api';
 export const JWT_AUDIENCE = 'match-vagas-web';
+export const TWO_FACTOR_AUDIENCE = 'match-vagas-2fa';
+const TWO_FACTOR_TTL_SECONDS = 300;
+const INVALID_TOKEN = 'Token inválido ou expirado';
+
+interface VerifiedClaims {
+  sub: string;
+  pwv?: unknown;
+}
 
 @Injectable()
 export class TokenService {
@@ -31,49 +35,82 @@ export class TokenService {
   ) {}
 
   signAccessToken(payload: AccessTokenPayload): Promise<string> {
-    return this.jwt.signAsync(payload, {
-      secret: this.config.get('JWT_ACCESS_SECRET'),
-      expiresIn: this.config.get('JWT_ACCESS_TTL_SECONDS'),
-      algorithm: 'HS256',
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
-    });
+    return this.sign(
+      { sub: payload.sub, pwv: payload.passwordVersion },
+      JWT_AUDIENCE,
+      this.config.get('JWT_ACCESS_TTL_SECONDS'),
+    );
   }
 
   async verifyAccessToken(token: string): Promise<AccessTokenPayload> {
-    try {
-      const payload = await this.jwt.verifyAsync<AccessTokenPayload>(token, {
-        secret: this.config.get('JWT_ACCESS_SECRET'),
-        algorithms: ['HS256'],
-        issuer: JWT_ISSUER,
-        audience: JWT_AUDIENCE,
-      });
-      return { sub: payload.sub, role: payload.role };
-    } catch {
-      throw new UnauthorizedException('Token inválido ou expirado');
-    }
+    const claims = await this.verify(token, JWT_AUDIENCE);
+    if (typeof claims.pwv !== 'number')
+      throw new UnauthorizedException(INVALID_TOKEN);
+    return { sub: claims.sub, passwordVersion: claims.pwv };
+  }
+
+  signTwoFactorChallenge(userId: string): Promise<string> {
+    return this.sign(
+      { sub: userId },
+      TWO_FACTOR_AUDIENCE,
+      TWO_FACTOR_TTL_SECONDS,
+    );
+  }
+
+  async verifyTwoFactorChallenge(token: string): Promise<string> {
+    return (await this.verify(token, TWO_FACTOR_AUDIENCE)).sub;
   }
 
   generateOpaqueToken(): OpaqueToken {
-    const id = randomUUID();
-    const secret = randomBytes(32).toString('base64url');
-    return { id, secret, value: `${id}.${secret}` };
+    return generateOpaqueToken();
   }
 
   parseOpaqueToken(value: string): { id: string; secret: string } | null {
-    const match = /^([0-9a-f-]{36})\.([A-Za-z0-9_-]{43})$/.exec(value);
-    return match ? { id: match[1], secret: match[2] } : null;
+    return parseOpaqueToken(value);
   }
 
   hashSecret(secret: string): string {
-    return createHash('sha256').update(secret).digest('hex');
+    return sha256Hex(secret);
   }
 
   secretMatches(secret: string, expectedHash: string): boolean {
-    const actual = Buffer.from(this.hashSecret(secret), 'hex');
-    const expected = Buffer.from(expectedHash, 'hex');
-    return (
-      actual.length === expected.length && timingSafeEqual(actual, expected)
-    );
+    return hashMatches(secret, expectedHash);
+  }
+
+  private sign(
+    payload: object,
+    audience: string,
+    expiresIn: number,
+  ): Promise<string> {
+    return this.jwt.signAsync(payload, {
+      secret: this.config.get('JWT_ACCESS_SECRET'),
+      expiresIn,
+      algorithm: 'HS256',
+      issuer: JWT_ISSUER,
+      audience,
+    });
+  }
+
+  private async verify(
+    token: string,
+    audience: string,
+  ): Promise<VerifiedClaims> {
+    try {
+      const claims = await this.jwt.verifyAsync<{
+        sub?: unknown;
+        pwv?: unknown;
+      }>(token, {
+        secret: this.config.get('JWT_ACCESS_SECRET'),
+        algorithms: ['HS256'],
+        issuer: JWT_ISSUER,
+        audience,
+      });
+      if (typeof claims.sub !== 'string' || !UUID_V4_PATTERN.test(claims.sub)) {
+        throw new Error('sub inválido');
+      }
+      return { sub: claims.sub, pwv: claims.pwv };
+    } catch {
+      throw new UnauthorizedException(INVALID_TOKEN);
+    }
   }
 }

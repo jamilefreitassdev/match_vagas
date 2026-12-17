@@ -1,4 +1,3 @@
-import type { OnModuleDestroy } from '@nestjs/common';
 import type { ThrottlerStorage } from '@nestjs/throttler';
 import type { Redis } from 'ioredis';
 
@@ -32,9 +31,7 @@ end
 return { hits, hitsTtl, 0, 0 }
 `;
 
-export class RedisThrottlerStorage
-  implements ThrottlerStorage, OnModuleDestroy
-{
+export class RedisThrottlerStorage implements ThrottlerStorage {
   constructor(
     private readonly redis: Redis,
     private readonly prefix = 'throttle',
@@ -65,9 +62,5 @@ export class RedisThrottlerStorage
       isBlocked: isBlocked === 1,
       timeToBlockExpire: Math.ceil(Math.max(timeToBlockExpire, 0) / 1000),
     };
-  }
-
-  async onModuleDestroy(): Promise<void> {
-    await this.redis.quit();
   }
 }

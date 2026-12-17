@@ -1,4 +1,4 @@
-import { describeJob, safeExternalUrl } from './format';
+import { describeJob, safeExternalUrl, safeRedirectPath } from './format';
 
 describe('safeExternalUrl', () => {
   it.each([
@@ -20,5 +20,20 @@ describe('describeJob', () => {
     expect(describeJob({ company: 'Acme', location: 'Recife', remote: true, seniority: null })).toBe(
       'Acme · Recife · Remoto',
     );
+  });
+});
+
+describe('safeRedirectPath', () => {
+  it.each([
+    ['/vagas/123', '/vagas/123'],
+    ['/curriculo', '/curriculo'],
+    ['//evil.com', '/compatibilidade'],
+    ['/\\evil.com', '/compatibilidade'],
+    ['https://evil.com', '/compatibilidade'],
+    ['javascript:alert(1)', '/compatibilidade'],
+    [undefined, '/compatibilidade'],
+    [{ pathname: '/x' }, '/compatibilidade'],
+  ])('%j → %s', (input, expected) => {
+    expect(safeRedirectPath(input)).toBe(expected);
   });
 });

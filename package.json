@@ -21,5 +21,8 @@
     "format:check": "npm run format:check --workspaces",
     "test": "npm run test --workspaces",
     "test:e2e": "npm run test:e2e -w @match-vagas/api"
+  },
+  "overrides": {
+    "minimatch": "^11.0.12"
   }
 }

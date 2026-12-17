@@ -92,7 +92,9 @@ export class GitHubIssuesSource implements JobSource {
 
   static guessCompany(title: string): string {
     const match =
-      /(?:\s@\s?|\s(?:na|no|at|em)\s)([^@\-|–]+?)\s*(?:[-|–].*)?$/i.exec(title);
+      /(?:\s@\s?|\s(?:na|no|at|em)\s)([^@\-|–]+?)\s*(?:[-|–].*)?$/i.exec(
+        title.slice(0, 300),
+      );
     return match?.[1]?.trim() || 'Não informado';
   }
 }

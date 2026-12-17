@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { IsNull, type Repository } from 'typeorm';
 import { User, UserRole } from './user.entity.js';
 
 export interface CreateUserInput {
@@ -14,6 +14,8 @@ export interface PublicUser {
   email: string;
   name: string;
   role: UserRole;
+  emailVerified: boolean;
+  twoFactorEnabled: boolean;
   createdAt: Date;
 }
 
@@ -40,6 +42,20 @@ export class UsersService {
     return this.users.save(user);
   }
 
+  async markEmailVerified(id: string): Promise<void> {
+    await this.users.update(
+      { id, emailVerifiedAt: IsNull() },
+      { emailVerifiedAt: new Date() },
+    );
+  }
+
+  async updatePassword(id: string, passwordHash: string): Promise<void> {
+    await this.users.update(
+      { id },
+      { passwordHash, passwordChangedAt: new Date() },
+    );
+  }
+
   async remove(id: string): Promise<void> {
     await this.users.delete({ id });
   }
@@ -50,6 +66,8 @@ export class UsersService {
       email: user.email,
       name: user.name,
       role: user.role,
+      emailVerified: user.emailVerifiedAt !== null,
+      twoFactorEnabled: user.totpEnabledAt !== null,
       createdAt: user.createdAt,
     };
   }

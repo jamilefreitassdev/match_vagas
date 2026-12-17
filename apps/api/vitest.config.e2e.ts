@@ -18,7 +18,11 @@ export default defineConfig({
       JWT_ACCESS_SECRET: 'e2e-secret-com-pelo-menos-trinta-e-dois-caracteres',
       CORS_ORIGINS: 'http://localhost:5173',
       INGESTION_ENABLED: 'false',
-      REDIS_URL: '',
+      TRUST_PROXY: 'true',
+      TOTP_ENCRYPTION_KEY: 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY',
+      APP_URL: 'http://localhost:5173',
+      SMTP_URL: '',
+      REDIS_URL: process.env.REDIS_URL ?? '',
     },
   },
 });

@@ -26,6 +26,15 @@ services:
       timeout: 3s
       retries: 10
 
+  mailpit:
+    image: axllent/mailpit:v1.35.0
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8025:8025'
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 'true'
+      MP_SMTP_AUTH_ALLOW_INSECURE: 'true'
+
   api:
     build:
       context: .
@@ -36,6 +45,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -43,9 +54,13 @@ services:
       DATABASE_URL: postgres://matchvagas:${POSTGRES_PASSWORD}@postgres:5432/matchvagas
       REDIS_URL: redis://redis:6379
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Defina JWT_ACCESS_SECRET no arquivo .env}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?Defina TOTP_ENCRYPTION_KEY no arquivo .env}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
+      MAIL_FROM: ${MAIL_FROM:-MatchVagas <nao-responda@matchvagas.local>}
       CORS_ORIGINS: http://localhost:8080
       TRUST_PROXY: 'true'
-      INGESTION_ENABLED: 'true'
+      INGESTION_ENABLED: ${INGESTION_ENABLED:-true}
       INGESTION_CRON: ${INGESTION_CRON:-0 */6 * * *}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     read_only: true

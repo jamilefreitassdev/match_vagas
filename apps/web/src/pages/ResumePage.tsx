@@ -3,7 +3,6 @@ import { useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import { api } from '../api/endpoints';
 import type { Resume, Seniority } from '../api/types';
-import { DeleteAccount } from '../components/DeleteAccount';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { SkillChips } from '../components/SkillChips';
 import { SkillPicker } from '../components/SkillPicker';
@@ -129,9 +128,6 @@ function ResumeForm({ resume }: { resume: Resume | null }) {
         ) : (
           <p className="muted">Salve o currículo para ver o que foi identificado.</p>
         )}
-        <hr />
-        <h2>Conta</h2>
-        <DeleteAccount />
       </aside>
     </div>
   );

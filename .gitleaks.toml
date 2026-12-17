@@ -1,0 +1,13 @@
+title = "MatchVagas"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Senhas e segredos fictícios usados apenas em testes e no arquivo de exemplo"
+paths = [
+  '''\.(spec|test|e2e-spec)\.tsx?$''',
+  '''^apps/api/test/helpers\.ts$''',
+  '''^apps/api/vitest\.config\.e2e\.ts$''',
+  '''(^|/)\.env\.example$''',
+]

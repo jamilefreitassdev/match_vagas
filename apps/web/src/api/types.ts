@@ -6,12 +6,30 @@ export interface User {
   email: string;
   name: string;
   role: 'user' | 'admin';
+  emailVerified: boolean;
+  twoFactorEnabled: boolean;
   createdAt: string;
 }
 
 export interface Session {
   user: User;
   accessToken: string;
+}
+
+export interface TwoFactorChallenge {
+  twoFactorRequired: true;
+  challengeToken: string;
+}
+
+export type LoginResponse = Session | TwoFactorChallenge;
+
+export interface AcceptedResponse {
+  message: string;
+}
+
+export interface TwoFactorSetup {
+  secret: string;
+  otpauthUrl: string;
 }
 
 export interface Skill {
@@ -70,4 +88,5 @@ export interface Resume {
 export interface ApiErrorBody {
   statusCode: number;
   message: string | string[];
+  code?: string;
 }

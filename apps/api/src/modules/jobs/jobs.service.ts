@@ -73,9 +73,13 @@ export class JobsService {
     return job;
   }
 
-  findRecentWithAnySkill(skills: string[], limit: number): Promise<Job[]> {
+  findRecentWithAnySkill(
+    skills: string[],
+    limit: number,
+  ): Promise<JobSummary[]> {
     return this.jobs
       .createQueryBuilder('job')
+      .select(SUMMARY_COLUMNS)
       .where('(job.skills && :skills OR job.optional_skills && :skills)', {
         skills,
       })

@@ -26,9 +26,26 @@ export const envSchema = z.object({
 
   JWT_ACCESS_SECRET: z
     .string()
-    .min(32, 'JWT_ACCESS_SECRET precisa ter pelo menos 32 caracteres'),
+    .min(32, 'JWT_ACCESS_SECRET precisa ter pelo menos 32 caracteres')
+    .refine((value) => !/troque|change-?me|exemplo|example/i.test(value), {
+      message: 'JWT_ACCESS_SECRET ainda está com o valor de exemplo',
+    })
+    .refine((value) => new Set(value).size >= 10, {
+      message: 'JWT_ACCESS_SECRET tem pouca variedade de caracteres',
+    }),
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+
+  TOTP_ENCRYPTION_KEY: z
+    .string()
+    .refine((value) => Buffer.from(value, 'base64url').length === 32, {
+      message:
+        'TOTP_ENCRYPTION_KEY deve ter 32 bytes em base64url (gere com randomBytes(32))',
+    }),
+
+  APP_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:5173'),
+  SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
+  MAIL_FROM: z.string().default('MatchVagas <nao-responda@matchvagas.local>'),
 
   CORS_ORIGINS: csv.default(['http://localhost:5173']),
   TRUST_PROXY: booleanString.default(false),
@@ -41,13 +58,23 @@ export const envSchema = z.object({
     .default('MatchVagas/1.0 (+https://github.com/match-vagas)'),
 });
 
+export const refinedEnvSchema = envSchema.superRefine((env, ctx) => {
+  if (env.NODE_ENV === 'production' && !env.SMTP_URL) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['SMTP_URL'],
+      message: 'SMTP_URL é obrigatório em produção para enviar e-mails',
+    });
+  }
+});
+
 export type Env = z.infer<typeof envSchema>;
 
 export function validateEnv(raw: Record<string, unknown>): Env {
   const withoutBlanks = Object.fromEntries(
     Object.entries(raw).filter(([, value]) => value !== ''),
   );
-  const result = envSchema.safeParse(withoutBlanks);
+  const result = refinedEnvSchema.safeParse(withoutBlanks);
   if (!result.success) {
     const issues = result.error.issues
       .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)

@@ -2,10 +2,13 @@ import request from 'supertest';
 import {
   createTestApp,
   extractCookie,
+  login,
   registerUser,
   resetDatabase,
   type TestApp,
+  tokenFromMail,
   VALID_PASSWORD,
+  waitForMail,
 } from './helpers.js';
 
 describe('Auth (e2e)', () => {
@@ -20,24 +23,52 @@ describe('Auth (e2e)', () => {
     await app.close();
   });
 
-  it('cadastra, retorna access token e define cookie httpOnly', async () => {
-    const response = await request(app.getHttpServer())
+  it('cadastra sem iniciar sessão e só permite entrar depois de confirmar o e-mail', async () => {
+    const server = app.getHttpServer();
+    const response = await request(server)
       .post('/api/auth/register')
       .send({
         email: 'Ana@Example.com ',
         name: 'Ana',
         password: VALID_PASSWORD,
       })
-      .expect(201);
+      .expect(202);
+    expect(response.body).not.toHaveProperty('accessToken');
+    expect(response.headers['set-cookie']).toBeUndefined();
 
-    expect(response.body.user).toMatchObject({
+    const blocked = await request(server)
+      .post('/api/auth/login')
+      .send({ email: 'ana@example.com', password: VALID_PASSWORD })
+      .expect(403);
+    expect(blocked.body.code).toBe('EMAIL_NOT_VERIFIED');
+
+    const token = tokenFromMail(
+      await waitForMail(app, 'ana@example.com', /Confirme/),
+    );
+    await request(server)
+      .post('/api/auth/verify-email')
+      .send({ token })
+      .expect(204);
+    await request(server)
+      .post('/api/auth/verify-email')
+      .send({ token })
+      .expect(400);
+
+    const session = await request(server)
+      .post('/api/auth/login')
+      .send({ email: 'ana@example.com', password: VALID_PASSWORD })
+      .expect(200);
+    expect(session.body.user).toMatchObject({
       email: 'ana@example.com',
       role: 'user',
+      emailVerified: true,
+      twoFactorEnabled: false,
     });
-    expect(response.body.user).not.toHaveProperty('passwordHash');
-    expect(response.body.accessToken).toEqual(expect.any(String));
+    expect(session.body.user).not.toHaveProperty('passwordHash');
 
-    const cookie = (response.headers['set-cookie'] as unknown as string[])[0];
+    const cookie = (session.headers['set-cookie'] as unknown as string[]).find(
+      (value) => value.startsWith('rv_refresh='),
+    )!;
     expect(cookie).toMatch(/HttpOnly/);
     expect(cookie).toMatch(/SameSite=Strict/);
     expect(cookie).toMatch(/Path=\/api\/auth/);
@@ -63,12 +94,20 @@ describe('Auth (e2e)', () => {
       .expect(400);
   });
 
-  it('impede cadastro duplicado', async () => {
+  it('não revela se o e-mail já está cadastrado', async () => {
     await registerUser(app);
-    await request(app.getHttpServer())
+    const response = await request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ email: 'ana@example.com', name: 'Ana', password: VALID_PASSWORD })
-      .expect(409);
+      .send({
+        email: 'ana@example.com',
+        name: 'Outra',
+        password: 'outraSenha123',
+      })
+      .expect(202);
+    expect(response.body.message).toMatch(/Se o e-mail puder ser usado/);
+    await waitForMail(app, 'ana@example.com', /Tentativa de cadastro/);
+
+    await login(app);
   });
 
   it('faz login e responde com a mesma mensagem para e-mail ou senha errados', async () => {

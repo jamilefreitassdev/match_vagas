@@ -22,6 +22,7 @@ export function Layout() {
           </NavLink>
           {user && <NavLink to="/compatibilidade">Para você</NavLink>}
           {user && <NavLink to="/curriculo">Currículo</NavLink>}
+          {user && <NavLink to="/seguranca">Segurança</NavLink>}
         </nav>
         <div className="session">
           {user ? (

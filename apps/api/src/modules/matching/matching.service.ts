@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import type { Job } from '../jobs/job.entity.js';
 import {
   type JobSummary,
   JobsService,
@@ -54,7 +53,7 @@ export class MatchingService {
         (job) => query.remote === undefined || job.remote === query.remote,
       )
       .map((job) => ({
-        job: toSummary(job),
+        job,
         match: this.calculator.calculate(job, resume),
       }))
       .filter(
@@ -74,14 +73,4 @@ export class MatchingService {
       pageSize: query.pageSize,
     };
   }
-}
-
-function toSummary(job: Job): JobSummary {
-  const {
-    description: _description,
-    createdAt: _createdAt,
-    updatedAt: _updatedAt,
-    ...summary
-  } = job;
-  return summary;
 }

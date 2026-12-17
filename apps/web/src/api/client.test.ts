@@ -6,7 +6,15 @@ function jsonResponse(status: number, body: unknown): Response {
 
 const session = {
   accessToken: 'novo-token',
-  user: { id: '1', email: 'a@a.com', name: 'A', role: 'user' as const, createdAt: '' },
+  user: {
+    id: '1',
+    email: 'a@a.com',
+    name: 'A',
+    role: 'user' as const,
+    emailVerified: true,
+    twoFactorEnabled: false,
+    createdAt: '',
+  },
 };
 
 describe('apiRequest', () => {
@@ -39,5 +47,23 @@ describe('apiRequest', () => {
     const error = await apiRequest('/auth/login', { method: 'POST', body: {} }).catch((err: unknown) => err);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).messages).toEqual(['E-mail inválido']);
+  });
+
+  it('preserva o código de erro enviado pela API', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      jsonResponse(403, { statusCode: 403, message: 'Confirme seu e-mail', code: 'EMAIL_NOT_VERIFIED' }),
+    );
+
+    const error = await apiRequest('/auth/login', { method: 'POST', body: {} }).catch((err: unknown) => err);
+    expect((error as ApiError).code).toBe('EMAIL_NOT_VERIFIED');
+  });
+
+  it('ignora código de erro que não seja texto', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      jsonResponse(400, { statusCode: 400, message: 'x', code: 42 }),
+    );
+
+    const error = await apiRequest('/auth/login', { method: 'POST', body: {} }).catch((err: unknown) => err);
+    expect((error as ApiError).code).toBeUndefined();
   });
 });

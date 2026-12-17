@@ -1,6 +1,7 @@
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AppConfigService } from './config/app-config.service.js';
 
@@ -13,6 +14,10 @@ export function setupApp(app: INestApplication): void {
   express.useBodyParser('json', { limit: '100kb' });
 
   app.use(helmet());
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.use(cookieParser());
   app.enableCors({
     origin: config.get('CORS_ORIGINS'),

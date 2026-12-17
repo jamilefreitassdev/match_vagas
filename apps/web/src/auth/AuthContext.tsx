@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { onSessionChange, refreshSession, setSession } from '../api/client';
 import { api } from '../api/endpoints';
 import type { User } from '../api/types';
-import { AuthContext } from './context';
+import { AuthContext, type LoginOutcome } from './context';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -14,12 +14,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    setSession(await api.login({ email, password }));
+  const login = useCallback(async (email: string, password: string): Promise<LoginOutcome> => {
+    const response = await api.login({ email, password });
+    if ('twoFactorRequired' in response) {
+      return { status: 'two-factor', challengeToken: response.challengeToken };
+    }
+    setSession(response);
+    return { status: 'signed-in' };
+  }, []);
+
+  const completeTwoFactor = useCallback(async (challengeToken: string, code: string) => {
+    setSession(await api.twoFactorLogin({ challengeToken, code }));
   }, []);
 
   const register = useCallback(async (name: string, email: string, password: string) => {
-    setSession(await api.register({ name, email, password }));
+    const { message } = await api.register({ name, email, password });
+    return message;
   }, []);
 
   const logout = useCallback(async () => {
@@ -31,8 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout }),
-    [user, loading, login, register, logout],
+    () => ({ user, loading, login, completeTwoFactor, register, logout }),
+    [user, loading, login, completeTwoFactor, register, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

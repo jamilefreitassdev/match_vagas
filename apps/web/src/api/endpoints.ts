@@ -1,14 +1,17 @@
 import { apiRequest } from './client';
 import type {
+  AcceptedResponse,
   Job,
   JobMatch,
   JobSummary,
+  LoginResponse,
   MatchResult,
   Page,
   Resume,
   Seniority,
   Session,
   Skill,
+  TwoFactorSetup,
   User,
 } from './types';
 
@@ -38,12 +41,30 @@ function toQuery(params: Record<string, string | number | boolean | string[] | u
 
 export const api = {
   register: (body: { name: string; email: string; password: string }) =>
-    apiRequest<Session>('/auth/register', { method: 'POST', body }),
+    apiRequest<AcceptedResponse>('/auth/register', { method: 'POST', body }),
   login: (body: { email: string; password: string }) =>
-    apiRequest<Session>('/auth/login', { method: 'POST', body }),
+    apiRequest<LoginResponse>('/auth/login', { method: 'POST', body }),
+  twoFactorLogin: (body: { challengeToken: string; code: string }) =>
+    apiRequest<Session>('/auth/2fa/login', { method: 'POST', body }),
   logout: () => apiRequest<void>('/auth/logout', { method: 'POST' }),
   me: () => apiRequest<User>('/auth/me'),
   deleteAccount: (password: string) => apiRequest<void>('/auth/me', { method: 'DELETE', body: { password } }),
+
+  verifyEmail: (token: string) => apiRequest<void>('/auth/verify-email', { method: 'POST', body: { token } }),
+  resendVerification: (email: string) =>
+    apiRequest<AcceptedResponse>('/auth/resend-verification', { method: 'POST', body: { email } }),
+  forgotPassword: (email: string) =>
+    apiRequest<AcceptedResponse>('/auth/forgot-password', { method: 'POST', body: { email } }),
+  resetPassword: (body: { token: string; password: string }) =>
+    apiRequest<void>('/auth/reset-password', { method: 'POST', body }),
+  changePassword: (body: { currentPassword: string; newPassword: string }) =>
+    apiRequest<Session>('/auth/change-password', { method: 'POST', body }),
+  startTwoFactorSetup: (password: string) =>
+    apiRequest<TwoFactorSetup>('/auth/2fa/setup', { method: 'POST', body: { password } }),
+  enableTwoFactor: (code: string) =>
+    apiRequest<{ recoveryCodes: string[] }>('/auth/2fa/enable', { method: 'POST', body: { code } }),
+  disableTwoFactor: (body: { password: string; code: string }) =>
+    apiRequest<void>('/auth/2fa/disable', { method: 'POST', body }),
 
   skills: () => apiRequest<Skill[]>('/skills'),
   jobs: (filters: JobFilters) => apiRequest<Page<JobSummary>>(`/jobs${toQuery({ ...filters })}`),
