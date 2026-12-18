@@ -155,7 +155,7 @@ Para aplicar mudanças no código, reconstrua as imagens com `docker compose up 
 
 ### Em modo de desenvolvimento
 
-Requisitos: Node.js 22.12 ou superior com npm 11, PostgreSQL e (opcionalmente) Redis.
+Requisitos: Node.js 22.12 ou superior com npm 11 (o CI e as imagens Docker usam o Node 26 LTS), PostgreSQL e (opcionalmente) Redis.
 
 ```bash
 npm install
