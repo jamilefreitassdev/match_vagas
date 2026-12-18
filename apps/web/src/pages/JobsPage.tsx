@@ -3,14 +3,19 @@ import { useState, type FormEvent } from 'react';
 import { api, type JobFilters } from '../api/endpoints';
 import type { Seniority } from '../api/types';
 import { ErrorMessage } from '../components/ErrorMessage';
+import { ExternalSearchLinks } from '../components/ExternalSearchLinks';
 import { JobCard } from '../components/JobCard';
 import { Pagination } from '../components/Pagination';
 import { SkillPicker } from '../components/SkillPicker';
+import { buildSearchTerms } from '../lib/externalSearch';
 import { SENIORITY_LABELS } from '../lib/format';
+import { useSkills } from '../lib/useSkills';
 
 export function JobsPage() {
   const [filters, setFilters] = useState<JobFilters>({ page: 1 });
   const [search, setSearch] = useState('');
+  const { labelOf } = useSkills();
+  const externalTerms = buildSearchTerms([filters.q, ...(filters.stack ?? []).map(labelOf)]);
 
   const { data, error, isPending } = useQuery({
     queryKey: ['jobs', filters],
@@ -83,6 +88,7 @@ export function JobsPage() {
             <Pagination {...data} onChange={(page) => update({ page })} />
           </>
         )}
+        <ExternalSearchLinks terms={externalTerms} />
       </section>
     </div>
   );

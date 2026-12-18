@@ -61,9 +61,13 @@ export class GitHubIssuesSource implements JobSource {
     const publishedAt = new Date(issue.created_at);
     if (Number.isNaN(publishedAt.getTime())) return null;
 
-    const labels = issue.labels.map((label) =>
-      typeof label === 'string' ? label : label.name,
-    );
+    const labels = issue.labels
+      .map((label) =>
+        GitHubIssuesSource.cleanLabel(
+          typeof label === 'string' ? label : label.name,
+        ),
+      )
+      .filter((label) => label.length > 0);
     const { location, rest } = GitHubIssuesSource.splitLocation(issue.title);
     const searchable = normalizeForSearch(`${issue.title} ${labels.join(' ')}`);
 
@@ -88,6 +92,16 @@ export class GitHubIssuesSource implements JobSource {
     const match = /^\s*\[([^\]]{1,100})\]\s*(.*)$/.exec(title);
     if (!match) return { location: null, rest: title.trim() };
     return { location: match[1].trim(), rest: match[2].trim() || title.trim() };
+  }
+
+  static cleanLabel(label: string): string {
+    return label
+      .slice(0, 100)
+      .replace(
+        /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{FE0F}\u{200D}\s]+/u,
+        '',
+      )
+      .trim();
   }
 
   static guessCompany(title: string): string {
