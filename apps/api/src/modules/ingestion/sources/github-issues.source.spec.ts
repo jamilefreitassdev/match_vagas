@@ -55,6 +55,44 @@ describe('GitHubIssuesSource', () => {
     });
   });
 
+  it('remove emojis e símbolos do início dos rótulos', async () => {
+    const { source } = sourceReturning([
+      {
+        id: 10,
+        title: '[Remoto] Pessoa Desenvolvedora React Sênior na Exemplo Tech',
+        html_url: 'https://github.com/react-brasil/vagas/issues/10',
+        body: 'Vaga fictícia',
+        created_at: '2026-12-10T12:00:00Z',
+        labels: [
+          { name: '🏢 Remoto' },
+          { name: '⚖️ PJ' },
+          { name: '👴 Senior' },
+          { name: '🔥' },
+        ],
+      },
+    ]);
+
+    const [job] = await source.fetchJobs();
+
+    expect(job).toMatchObject({
+      title: 'Pessoa Desenvolvedora React Sênior na Exemplo Tech',
+      company: 'Exemplo Tech',
+      location: 'Remoto',
+      remote: true,
+      tags: ['Remoto', 'PJ', 'Senior'],
+    });
+  });
+
+  it.each([
+    ['🏢 Remoto', 'Remoto'],
+    ['⚖️ CLT', 'CLT'],
+    ['.NET', '.NET'],
+    ['C#', 'C#'],
+    ['  Java  ', 'Java'],
+  ])('limpa o rótulo "%s"', (label, expected) => {
+    expect(GitHubIssuesSource.cleanLabel(label)).toBe(expected);
+  });
+
   it('envia o token apenas quando configurado', async () => {
     const { source, getJson } = sourceReturning([], 'secreto');
     await source.fetchJobs();

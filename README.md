@@ -231,7 +231,9 @@ A documentação interativa (Swagger) fica em `/api/docs` fora do ambiente de pr
 | --- | --- |
 | [Remotive](https://remotive.com/api-documentation) | API pública de vagas remotas. Os termos pedem poucas requisições por dia e que a Remotive seja citada como fonte com link para a vaga original, o que o MatchVagas faz. |
 | [Arbeitnow](https://www.arbeitnow.com/blog/job-board-api) | API pública e gratuita de vagas. |
-| GitHub Issues | Vagas publicadas como issues em [backend-br/vagas](https://github.com/backend-br/vagas) e [frontendbr/vagas](https://github.com/frontendbr/vagas), lidas pela API oficial do GitHub. Um `GITHUB_TOKEN` opcional aumenta o limite de requisições. |
+| GitHub Issues | Vagas publicadas como issues por comunidades brasileiras, lidas pela API oficial do GitHub: [backend-br/vagas](https://github.com/backend-br/vagas), [frontendbr/vagas](https://github.com/frontendbr/vagas), [soujava/vagas-java](https://github.com/soujava/vagas-java), [react-brasil/vagas](https://github.com/react-brasil/vagas) e [CocoaHeadsBrasil/vagas](https://github.com/CocoaHeadsBrasil/vagas). A lista de repositórios é fixa no código. Um `GITHUB_TOKEN` opcional aumenta o limite de requisições. |
+
+A página de vagas também tem a caixa **Buscar também em**, com links para a mesma busca no [LinkedIn](https://www.linkedin.com/jobs/), na [Gupy](https://portal.gupy.io/) e na [InfoJobs](https://www.infojobs.com.br/). São apenas links, que abrem o site em uma nova aba: o MatchVagas não coleta nem guarda nada desses sites. Eles não entram como fontes porque não oferecem uma API pública de leitura de vagas, e os termos de uso proíbem coleta automatizada ou agregação do conteúdo.
 
 Todas as vagas guardam o link para a publicação original e a fonte. Vagas com mais de 60 dias são removidas automaticamente.
 

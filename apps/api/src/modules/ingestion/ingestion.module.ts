@@ -38,6 +38,19 @@ import { RemotiveSource } from './sources/remotive.source.js';
             http,
             token,
           ),
+          new GitHubIssuesSource('soujava', 'soujava/vagas-java', http, token),
+          new GitHubIssuesSource(
+            'react-brasil',
+            'react-brasil/vagas',
+            http,
+            token,
+          ),
+          new GitHubIssuesSource(
+            'cocoaheads-br',
+            'CocoaHeadsBrasil/vagas',
+            http,
+            token,
+          ),
         ];
       },
     },

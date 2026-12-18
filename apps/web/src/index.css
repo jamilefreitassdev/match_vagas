@@ -421,3 +421,40 @@ hr {
   list-style: none;
   font-family: ui-monospace, monospace;
 }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.external-search {
+  border-top: 1px solid var(--border);
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+}
+
+.external-search h2 {
+  font-size: 0.95rem;
+  margin: 0 0 0.25rem;
+}
+
+.external-search p {
+  font-size: 0.85rem;
+  margin: 0 0 0.5rem;
+}
+
+.external-search ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
